@@ -1,0 +1,46 @@
+name: ELK lab
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  ingest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify host contracts
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 -m compileall -q scripts tests
+      - name: Install pinned cluster tools
+        run: |
+          curl --fail --location --retry 3 https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 -o kind
+          echo 'aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind' | sha256sum --check
+          curl --fail --location --retry 3 https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl -o kubectl
+          echo '6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f  kubectl' | sha256sum --check
+          chmod +x kind kubectl
+          sudo mv kind kubectl /usr/local/bin/
+      - name: Render manifests and create a disposable test cluster
+        run: |
+          kubectl kustomize . > rendered.yaml
+          kind create cluster --name elk-lab-ci --config kind.yaml --wait 120s \
+            --image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          kubectl --context kind-elk-lab-ci create namespace elk-lab
+          kubectl --context kind-elk-lab-ci apply --dry-run=server -k .
+          kubectl --context kind-elk-lab-ci apply -k .
+      - name: Exercise real pipeline and Kibana data view
+        run: python3 scripts/smoke.py --context kind-elk-lab-ci
+      - name: Show test-cluster diagnostics on failure
+        if: failure()
+        run: |
+          kubectl --context kind-elk-lab-ci -n elk-lab get pods,events -o wide || true
+          for app in elasticsearch logstash kibana; do
+            kubectl --context kind-elk-lab-ci -n elk-lab logs deployment/$app --tail=120 || true
+          done
+      - name: Remove only the disposable test cluster
+        if: always()
+        run: kind delete cluster --name elk-lab-ci

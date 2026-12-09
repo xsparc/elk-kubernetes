@@ -1,0 +1,4 @@
+api.http.host: "127.0.0.1"
+monitoring.enabled: false
+pipeline.workers: 1
+pipeline.batch.size: 32

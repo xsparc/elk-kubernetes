@@ -1,0 +1,6 @@
+{
+  "event_id": "example-001",
+  "service": "checkout",
+  "level": "info",
+  "message": "Order accepted"
+}
