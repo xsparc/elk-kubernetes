@@ -110,3 +110,21 @@ Implementation references: [Elastic container settings](https://www.elastic.co/d
 [HTTP input semantics](https://www.elastic.co/docs/reference/logstash/plugins/plugins-inputs-http),
 [index output](https://www.elastic.co/docs/reference/logstash/plugins/plugins-outputs-elasticsearch),
 and [Kibana data views](https://www.elastic.co/docs/api/kibana/operation/operation-createdataviewdefaultw).
+
+## Investigate service errors
+
+After ingesting events, forward Elasticsearch to loopback in a separate terminal.
+
+```sh
+kubectl --context kind-elk-lab -n elk-lab port-forward --address=127.0.0.1 service/elasticsearch 19200:9200
+python scripts/service_errors.py --minutes 15
+```
+
+The report groups accepted documents by service over the last 1–1440 minutes
+of ingestion time. It shows event counts, error counts and percentages, ordered
+by descending errors then service name. A retry with the same ID counts once.
+Warnings stay in the denominator. Rejected records and message contents are
+excluded. An empty window returns an empty list. An absent index, partial search,
+or more than 100 services returns exit 2 instead of a misleading ranking.
+The smoke test sends three events for a fresh service and checks the real
+Elasticsearch aggregation returns two errors and 66.67 percent.
