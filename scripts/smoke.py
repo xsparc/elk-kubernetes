@@ -202,6 +202,20 @@ def run():
     else:
         raise AssertionError("Oversized HTTP input accepted")
 
+    from service_errors import report
+
+    service = "smoke-" + uuid.uuid4().hex
+    for index, level in enumerate(("info", "error", "error")):
+        sample = {
+            **event,
+            "event_id": f"{service}-{index}",
+            "service": service,
+            "level": level,
+        }
+        assert request(18080, "/", sample)[0] == 202
+    expected = {"service": service, "events": 3, "errors": 2, "error_percent": 66.67}
+    eventually(lambda: expected in report(15)["services"], "service error aggregation")
+
     view = decoded(
         15601,
         "/api/data_views/data_view",
