@@ -35,3 +35,9 @@ Remaining product gates are authentication/TLS, durable storage/queues, backup,
 resource characterization and upgrade/operator design. Those are deliberately
 separate from a synthetic-data local lab. The owner must choose a source
 license before a licensed distribution is claimed.
+
+The correction exercise uses a fresh template and six invalid requests.
+The smoke test checks the redacted category vocabulary, confirms that an
+invalid level created no accepted document and resends the corrected event
+twice under its original ID. Success requires one matching indexed document.
+The host test separately rejects leaked fields and inconsistent categories.

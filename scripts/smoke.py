@@ -125,13 +125,28 @@ def forwards(context):
                     process.wait()
 
 
+def rejection_field(source):
+    """Require an exact fixed vocabulary without logging rejected payloads."""
+    if set(source) - {"@timestamp", "@version", "error"}:
+        raise ValueError("unexpected rejection fields")
+    error = source.get("error")
+    if not isinstance(error, dict) or set(error) != {"code", "field"}:
+        raise ValueError("unexpected rejection shape")
+    field = error["field"]
+    if field not in ("json", "object", "event_id", "service", "message", "level"):
+        raise ValueError("unexpected rejection category")
+    if error["code"] != ("invalid_json" if field == "json" else "invalid_event"):
+        raise ValueError("inconsistent rejection code")
+    return field
+
+
 def run():
     event_id = "smoke-" + uuid.uuid4().hex
     event = {
         "event_id": event_id,
         "service": "checkout",
         "level": "info",
-        "message": "Order accepted — café",
+        "message": "Order accepted â€” cafÃ©",
     }
     for _ in range(2):
         status, _ = request(18080, "/", event)
@@ -166,6 +181,8 @@ def run():
         {"message": "private-do-not-retain"},
         {**event, "event_id": event_id + "-bad", "level": "fatal"},
         {**event, "event_id": "../invalid", "message": "private-do-not-retain"},
+        {**event, "service": {"name": "private-do-not-retain"}},
+        {**event, "message": "x" * 2049},
     ]
     for invalid in invalid_inputs:
         assert request(18080, "/", invalid)[0] == 202
@@ -181,12 +198,8 @@ def run():
         "/elk-lab-rejected/_search",
         {"size": 100, "sort": [{"@timestamp": "desc"}]},
     )["hits"]["hits"]
-    codes = {row["_source"]["error"]["code"] for row in rejected}
-    assert {"invalid_json", "invalid_event"} <= codes
-    for row in rejected:
-        assert set(row["_source"]) <= {"@timestamp", "@version", "error"}, row[
-            "_source"
-        ]
+    fields = {rejection_field(row["_source"]) for row in rejected}
+    assert {"json", "event_id", "service", "message", "level"} <= fields
     assert (
         decoded(
             19200,
@@ -195,6 +208,24 @@ def run():
         )["count"]
         == 0
     )
+    # The sender retains the original event. Correct and retry the same ID.
+    corrected = {**event, "event_id": event_id + "-bad", "level": "warn"}
+    for _ in range(2):
+        assert request(18080, "/", corrected)[0] == 202
+
+    def recovered():
+        hits = decoded(
+            19200,
+            "/elk-lab-events/_search",
+            {"query": {"term": {"event_id": corrected["event_id"]}}},
+        )["hits"]
+        return (
+            hits["total"]["value"] == 1
+            and hits["hits"][0]["_source"]["level"] == "warn"
+            and hits["hits"][0]["_id"] == corrected["event_id"]
+        )
+
+    eventually(recovered, "one corrected document after retry")
     try:
         request(18080, "/", b"x" * 65537)
     except urllib.error.HTTPError as error:
@@ -219,7 +250,7 @@ def run():
     saved = decoded(15601, "/api/data_views/data_view/elk-lab-events")["data_view"]
     assert saved["timeFieldName"] == "@timestamp"
     print(
-        "PASS: real JSON ingestion, UTF-8 fields, duplicate identity, four rejection paths, redacted rejects, 64 KiB bound, Kibana data view"
+        "PASS: real JSON ingestion, UTF-8 fields, duplicate identity, redacted rejection categories, corrected retry, 64 KiB bound, Kibana data view"
     )
 
 
