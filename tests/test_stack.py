@@ -73,6 +73,28 @@ class LabContractTests(unittest.TestCase):
             mappings["properties"]["error"]["properties"]["code"]["type"], "keyword"
         )
 
+    def test_rejection_field_contract_and_privacy(self):
+        template = json.loads((ROOT / "config/index-template.json").read_text())
+        fields = template["template"]["mappings"]["properties"]["error"]["properties"]
+        self.assertEqual(fields["field"], {"type": "keyword"})
+        for field in ("json", "object", "event_id", "service", "message", "level"):
+            code = "invalid_json" if field == "json" else "invalid_event"
+            self.assertEqual(
+                smoke.rejection_field({"error": {"code": code, "field": field}}), field
+            )
+        valid = {"code": "invalid_event", "field": "service"}
+        for source in (
+            {"error": valid, "payload": "private"},
+            {"error": {**valid, "value": "private"}},
+            {"error": {**valid, "field": "private"}},
+            {"error": {**valid, "field": "json"}},
+            {"error": {"code": "invalid_event"}},
+            {},
+        ):
+            with self.assertRaises(ValueError) as caught:
+                smoke.rejection_field(source)
+            self.assertNotIn("private", str(caught.exception))
+
     def test_smoke_refuses_an_ambient_or_nonlab_context(self):
         for context in (
             "",

@@ -35,6 +35,9 @@
         },
         "error": {
           "properties": {
+            "field": {
+              "type": "keyword"
+            },
             "code": {
               "type": "keyword"
             }

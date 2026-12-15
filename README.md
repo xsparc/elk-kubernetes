@@ -72,10 +72,26 @@ follow the JSON codec's per-element event behavior; prefer one object per reques
 Successful events go to `elk-lab-events`, with `service` normalized to
 `service.name`, a server ingestion timestamp and a strict explicit mapping.
 Unknown payload fields are omitted. Malformed JSON and invalid schemas go to
-`elk-lab-rejected`, containing only timestamp/version and `error.code`
-(`invalid_json` or `invalid_event`). Rejected raw bodies and HTTP headers are
+`elk-lab-rejected`, containing timestamp/version, `error.code`
+(`invalid_json` or `invalid_event`) and a fixed `error.field` category. Rejected raw bodies and HTTP headers are
 not stored in that index. Logstash itself can log parse errors; keep inputs
 synthetic and do not send credentials.
+
+## Correcting a rejected event
+
+Use a fresh disposable cluster with the updated strict index template.
+Existing strict rejection indexes do not gain new mappings automatically.
+In Kibana Dev Tools, run `GET elk-lab-rejected/_search` and inspect
+`error.field`. The pipeline reports the first failure in parsing, object
+shape, event ID, service, message or level order. The category comes from
+a fixed list. It never copies a submitted key or value.
+
+For example, correct `fatal` to `error` in the sender's synthetic event,
+resend using the same valid ID and search `elk-lab-events` for that ID.
+HTTP 202 only acknowledges intake. Repeated corrected deliveries replace
+one document. The rejection stays redacted, so the sender must retain the
+original. Categories are aggregate clues and cannot identify individual
+requests in a shared lab.
 
 ## Verification and teardown
 
