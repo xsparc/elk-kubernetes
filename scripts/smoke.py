@@ -200,6 +200,12 @@ def run():
     )["hits"]["hits"]
     fields = {rejection_field(row["_source"]) for row in rejected}
     assert {"json", "event_id", "service", "message", "level"} <= fields
+    import rejections
+
+    report = decoded(19200, "/elk-lab-rejected/_search", rejections.query(15))
+    counts = dict(rejections.breakdown(report))
+    assert counts["event_id"] >= 2
+    assert all(counts[field] >= 1 for field in ("json", "service", "level", "message"))
     assert (
         decoded(
             19200,

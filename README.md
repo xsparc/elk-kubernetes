@@ -93,6 +93,23 @@ one document. The rejection stays redacted, so the sender must retain the
 original. Categories are aggregate clues and cannot identify individual
 requests in a shared lab.
 
+## Find the most frequent rejected fields
+
+After sending invalid samples, forward Elasticsearch on loopback in another terminal.
+
+```sh
+kubectl --context kind-elk-lab -n elk-lab port-forward --address=127.0.0.1 service/elasticsearch 19200:9200
+python scripts/rejections.py --minutes 60
+```
+
+The report ranks rejection attempts by their first invalid field. Retries count
+separately. It queries only the rejection index and requests no documents.
+Choose 1–1440 minutes (default 15). An empty window prints the heading alone.
+A missing index, incomplete aggregation or unfamiliar category exits 2.
+
+The stack smoke test checks the real aggregation after six synthetic
+rejections, including two invalid event identifiers.
+
 ## Verification and teardown
 
 ```sh
