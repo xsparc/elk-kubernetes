@@ -77,6 +77,17 @@ Unknown payload fields are omitted. Malformed JSON and invalid schemas go to
 not stored in that index. Logstash itself can log parse errors; keep inputs
 synthetic and do not send credentials.
 
+## Confirm what was indexed
+
+After sending the sample, forward Elasticsearch in a separate terminal with
+`kubectl --context kind-elk-lab -n elk-lab port-forward --address=127.0.0.1 service/elasticsearch 19200:9200`.
+Run `python scripts/confirm.py examples/event.json`. Exit 0 means the current
+document matches all four normalized fields. Exit 1 means absent or changed,
+including a later replacement. Retry after ingestion catches up. Exit 2
+means the input or lookup failed. The read-only check sends only the event
+ID and prints no log body. Matching a prior identical event cannot prove
+delivery of the latest attempt.
+
 ## Correcting a rejected event
 
 Use a fresh disposable cluster with the updated strict index template.

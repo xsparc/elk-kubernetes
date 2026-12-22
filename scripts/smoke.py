@@ -169,6 +169,14 @@ def run():
         and "http" not in document
     )
 
+    from confirm import matches
+
+    assert matches(event)
+    replacement = {**event, "message": "Révision ✓", "private": "drop-me"}
+    assert request(18080, "/", replacement)[0] == 202
+    eventually(lambda: matches(replacement), "updated event under the same ID")
+    assert not matches(event)
+
     # Count only this run's increase; repeated smoke runs are supported without deleting indexes.
     try:
         before = decoded(19200, "/elk-lab-rejected/_count")["count"]
