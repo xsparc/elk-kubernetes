@@ -172,3 +172,14 @@ excluded. An empty window returns an empty list. An absent index, partial search
 or more than 100 services returns exit 2 instead of a misleading ranking.
 The smoke test sends three events for a fresh service and checks the real
 Elasticsearch aggregation returns two errors and 66.67 percent.
+
+## Reconcile a delivery batch
+
+With the Elasticsearch port forward active, run
+`python scripts/confirm.py --batch events.json` against a JSON array of
+1–16 synthetic events with distinct IDs, at most 64 KiB in total. The
+single read-only multi-get sends only IDs to the loopback endpoint. It
+compares each indexed source against the expected fields locally. Exit 0
+means every event matches, 1 means missing or different and 2 means invalid
+input or an incomplete lookup. Retry after ingestion settles. This observes
+current documents and cannot establish delivery order or an atomic snapshot.

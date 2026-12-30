@@ -169,7 +169,7 @@ def run():
         and "http" not in document
     )
 
-    from confirm import matches
+    from confirm import matches, matches_batch
 
     assert matches(event)
     replacement = {**event, "message": "Révision ✓", "private": "drop-me"}
@@ -240,6 +240,8 @@ def run():
         )
 
     eventually(recovered, "one corrected document after retry")
+    assert matches_batch([replacement, corrected])
+    assert not matches_batch([corrected, event])
     try:
         request(18080, "/", b"x" * 65537)
     except urllib.error.HTTPError as error:
